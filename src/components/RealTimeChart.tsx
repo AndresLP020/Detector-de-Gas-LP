@@ -170,7 +170,7 @@ export default function RealTimeChart({ data, currentReading }: Props) {
                   y={currentReading.valorBase} 
                   stroke="#3B82F6" 
                   strokeDasharray="5 5"
-                  label={{ value: "Base", position: "topLeft" }}
+                  label={{ value: "Base", position: "topLeft" as any }}
                 />
               )}
               
@@ -180,7 +180,7 @@ export default function RealTimeChart({ data, currentReading }: Props) {
                   y={currentReading.valorBase + 15} 
                   stroke="#F59E0B" 
                   strokeDasharray="3 3"
-                  label={{ value: "Precaución", position: "topLeft" }}
+                  label={{ value: "Precaución", position: "topLeft" as any }}
                 />
               )}
               
@@ -190,7 +190,7 @@ export default function RealTimeChart({ data, currentReading }: Props) {
                   y={currentReading.valorBase + 60} 
                   stroke="#EF4444" 
                   strokeDasharray="3 3"
-                  label={{ value: "Peligro", position: "topLeft" }}
+                  label={{ value: "Peligro", position: "topLeft" as any }}
                 />
               )}
               
@@ -200,7 +200,7 @@ export default function RealTimeChart({ data, currentReading }: Props) {
                 dataKey="valor" 
                 stroke="#10B981"
                 strokeWidth={2}
-                dot={(props) => {
+                dot={(props: any) => {
                   const { cx, cy, payload } = props
                   const color = 
                     payload.nivel === 'peligro' ? '#EF4444' :

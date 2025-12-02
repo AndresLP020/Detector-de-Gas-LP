@@ -6,10 +6,15 @@ import { History, Download, Filter, Calendar, ChevronDown, ChevronUp } from 'luc
 
 interface SensorData {
   conectado: boolean
-  valorActual: number
-  valorBase: number | null
-  diferencia: number
+  estado: string
+  sensores: {
+    MQ2A: { base: number, raw: number, nivel: number }
+    MQ2B: { base: number, raw: number, nivel: number }
+    MQ7: { base: number, raw: number, nivel: number }
+  }
+  temperatura: number
   nivel: 'normal' | 'precaucion' | 'peligro'
+  nivelMaximo: number
   timestamp: Date
   ultimaLectura: string | null
   puerto: string | null
@@ -76,13 +81,28 @@ export default function DataHistory({ data, sensorData }: Props) {
   const exportToCSV = () => {
     if (filteredData.length === 0) return
 
-    const headers = ['Fecha', 'Hora', 'Valor Actual', 'Valor Base', 'Diferencia', 'Nivel', 'Datos Raw']
+    const headers = [
+      'Fecha', 'Hora', 'Estado', 'Temperatura', 'Nivel Máx',
+      'MQ2A Base', 'MQ2A Raw', 'MQ2A Nivel',
+      'MQ2B Base', 'MQ2B Raw', 'MQ2B Nivel',
+      'MQ7 Base', 'MQ7 Raw', 'MQ7 Nivel',
+      'Nivel', 'Datos Raw'
+    ];
     const csvData = filteredData.map(item => [
       formatDate(item.timestamp),
       formatTime(item.timestamp),
-      item.valorActual,
-      item.valorBase || 'N/A',
-      item.diferencia,
+      item.estado,
+      item.temperatura,
+      item.nivelMaximo,
+      item.sensores.MQ2A.base,
+      item.sensores.MQ2A.raw,
+      item.sensores.MQ2A.nivel,
+      item.sensores.MQ2B.base,
+      item.sensores.MQ2B.raw,
+      item.sensores.MQ2B.nivel,
+      item.sensores.MQ7.base,
+      item.sensores.MQ7.raw,
+      item.sensores.MQ7.nivel,
       item.nivel.toUpperCase(),
       item.ultimaLectura || 'N/A'
     ])
@@ -101,9 +121,10 @@ export default function DataHistory({ data, sensorData }: Props) {
   // Estadísticas rápidas
   const stats = {
     total: data.length,
-    promedio: data.length > 0 ? Math.round(data.reduce((sum, item) => sum + item.valorActual, 0) / data.length) : 0,
-    maximo: data.length > 0 ? Math.max(...data.map(item => item.valorActual)) : 0,
-    minimo: data.length > 0 ? Math.min(...data.map(item => item.valorActual)) : 0,
+    promedioNivelMax: data.length > 0 ? Math.round(data.reduce((sum, item) => sum + item.nivelMaximo, 0) / data.length) : 0,
+    maximoNivel: data.length > 0 ? Math.max(...data.map(item => item.nivelMaximo)) : 0,
+    minimoNivel: data.length > 0 ? Math.min(...data.map(item => item.nivelMaximo)) : 0,
+    promedioTemp: data.length > 0 ? Math.round(data.reduce((sum, item) => sum + item.temperatura, 0) / data.length) : 0,
     alertas: data.filter(item => item.nivel !== 'normal').length
   }
 
@@ -149,18 +170,20 @@ export default function DataHistory({ data, sensorData }: Props) {
         </div>
         
         <div className="bg-slate-700/30 rounded-lg p-3 text-center">
-          <div className="text-xs text-slate-400 mb-1">Promedio</div>
-          <div className="text-lg font-bold text-blue-300">{stats.promedio}</div>
+          <div className="text-xs text-slate-400 mb-1">Promedio Nivel Máx</div>
+          <div className="text-lg font-bold text-blue-300">{stats.promedioNivelMax}</div>
         </div>
-        
         <div className="bg-slate-700/30 rounded-lg p-3 text-center">
-          <div className="text-xs text-slate-400 mb-1">Máximo</div>
-          <div className="text-lg font-bold text-orange-300">{stats.maximo}</div>
+          <div className="text-xs text-slate-400 mb-1">Máximo Nivel</div>
+          <div className="text-lg font-bold text-orange-300">{stats.maximoNivel}</div>
         </div>
-        
         <div className="bg-slate-700/30 rounded-lg p-3 text-center">
-          <div className="text-xs text-slate-400 mb-1">Mínimo</div>
-          <div className="text-lg font-bold text-cyan-300">{stats.minimo}</div>
+          <div className="text-xs text-slate-400 mb-1">Mínimo Nivel</div>
+          <div className="text-lg font-bold text-cyan-300">{stats.minimoNivel}</div>
+        </div>
+        <div className="bg-slate-700/30 rounded-lg p-3 text-center">
+          <div className="text-xs text-slate-400 mb-1">Promedio Temp</div>
+          <div className="text-lg font-bold text-orange-300">{stats.promedioTemp}°C</div>
         </div>
         
         <div className="bg-slate-700/30 rounded-lg p-3 text-center">
@@ -203,9 +226,12 @@ export default function DataHistory({ data, sensorData }: Props) {
             <thead className="bg-slate-700/50">
               <tr>
                 <th className="text-left p-3 text-slate-300 font-medium">Tiempo</th>
-                <th className="text-left p-3 text-slate-300 font-medium">Valor</th>
-                <th className="text-left p-3 text-slate-300 font-medium">Base</th>
-                <th className="text-left p-3 text-slate-300 font-medium">Diff</th>
+                <th className="text-left p-3 text-slate-300 font-medium">Estado</th>
+                <th className="text-left p-3 text-slate-300 font-medium">Temp</th>
+                <th className="text-left p-3 text-slate-300 font-medium">Nivel Máx</th>
+                <th className="text-left p-3 text-slate-300 font-medium">MQ2A</th>
+                <th className="text-left p-3 text-slate-300 font-medium">MQ2B</th>
+                <th className="text-left p-3 text-slate-300 font-medium">MQ7</th>
                 <th className="text-left p-3 text-slate-300 font-medium">Estado</th>
                 {isExpanded && (
                   <th className="text-left p-3 text-slate-300 font-medium">Datos Raw</th>
@@ -236,24 +262,34 @@ export default function DataHistory({ data, sensorData }: Props) {
                     </td>
                     
                     <td className="p-3">
-                      <div className="font-mono text-white font-semibold">
-                        {item.valorActual}
+                      <div className={`inline-flex items-center gap-2 px-2 py-1 rounded-full text-xs font-medium ${getLevelColor(item.nivel)}`}>
+                        <span>{getLevelIcon(item.nivel)}</span>
+                        {item.estado}
                       </div>
                     </td>
-                    
+                    <td className="p-3">
+                      <div className="font-mono text-orange-300 font-semibold">
+                        {item.temperatura}°C
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <div className="font-mono text-red-300 font-semibold">
+                        {item.nivelMaximo}
+                      </div>
+                    </td>
                     <td className="p-3">
                       <div className="font-mono text-blue-300">
-                        {item.valorBase ?? '---'}
+                        B:{item.sensores.MQ2A.base} R:{item.sensores.MQ2A.raw} N:{item.sensores.MQ2A.nivel}
                       </div>
                     </td>
-                    
                     <td className="p-3">
-                      <div className={`font-mono font-semibold ${
-                        item.diferencia >= 60 ? 'text-red-400' :
-                        item.diferencia >= 15 ? 'text-yellow-400' :
-                        'text-green-400'
-                      }`}>
-                        {item.diferencia > 0 ? '+' : ''}{item.diferencia}
+                      <div className="font-mono text-blue-300">
+                        B:{item.sensores.MQ2B.base} R:{item.sensores.MQ2B.raw} N:{item.sensores.MQ2B.nivel}
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <div className="font-mono text-blue-300">
+                        B:{item.sensores.MQ7.base} R:{item.sensores.MQ7.raw} N:{item.sensores.MQ7.nivel}
                       </div>
                     </td>
                     

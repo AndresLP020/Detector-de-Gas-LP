@@ -11,10 +11,15 @@ import DataHistory from './DataHistory'
 
 interface SensorData {
   conectado: boolean
-  valorActual: number
-  valorBase: number | null
-  diferencia: number
+  estado: string
+  sensores: {
+    MQ2A: { base: number, raw: number, nivel: number }
+    MQ2B: { base: number, raw: number, nivel: number }
+    MQ7: { base: number, raw: number, nivel: number }
+  }
+  temperatura: number
   nivel: 'normal' | 'precaucion' | 'peligro'
+  nivelMaximo: number
   timestamp: Date
   ultimaLectura: string | null
   puerto: string | null
@@ -40,10 +45,15 @@ export default function GasSensorDashboard() {
   const [socket, setSocket] = useState<Socket | null>(null)
   const [sensorData, setSensorData] = useState<SensorData>({
     conectado: false,
-    valorActual: 0,
-    valorBase: null,
-    diferencia: 0,
+    estado: 'CALENTANDO',
+    sensores: {
+      MQ2A: { base: 0, raw: 0, nivel: 0 },
+      MQ2B: { base: 0, raw: 0, nivel: 0 },
+      MQ7: { base: 0, raw: 0, nivel: 0 }
+    },
+    temperatura: 0,
     nivel: 'normal',
+    nivelMaximo: 0,
     timestamp: new Date(),
     ultimaLectura: null,
     puerto: null

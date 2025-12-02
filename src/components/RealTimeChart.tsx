@@ -6,10 +6,15 @@ import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
 
 interface SensorData {
   conectado: boolean
-  valorActual: number
-  valorBase: number | null
-  diferencia: number
+  estado: string
+  sensores: {
+    MQ2A: { base: number, raw: number, nivel: number }
+    MQ2B: { base: number, raw: number, nivel: number }
+    MQ7: { base: number, raw: number, nivel: number }
+  }
+  temperatura: number
   nivel: 'normal' | 'precaucion' | 'peligro'
+  nivelMaximo: number
   timestamp: Date
   ultimaLectura: string | null
   puerto: string | null
@@ -29,26 +34,24 @@ export default function RealTimeChart({ data, currentReading }: Props) {
       minute: '2-digit',
       second: '2-digit'
     }),
-    valor: item.valorActual,
-    base: item.valorBase,
-    diferencia: item.diferencia,
+    MQ2A: item.sensores?.MQ2A?.nivel ?? null,
+    MQ2B: item.sensores?.MQ2B?.nivel ?? null,
+    MQ7: item.sensores?.MQ7?.nivel ?? null,
+    nivelMaximo: item.nivelMaximo,
+    temperatura: item.temperatura,
+    estado: item.estado,
     nivel: item.nivel
   }))
 
   // Calcular tendencia
   const getTrend = () => {
     if (data.length < 2) return 'stable'
-    
     const recent = data.slice(0, 5)
     const older = data.slice(5, 10)
-    
     if (recent.length === 0 || older.length === 0) return 'stable'
-    
-    const recentAvg = recent.reduce((sum, item) => sum + item.valorActual, 0) / recent.length
-    const olderAvg = older.reduce((sum, item) => sum + item.valorActual, 0) / older.length
-    
+    const recentAvg = recent.reduce((sum, item) => sum + item.nivelMaximo, 0) / recent.length
+    const olderAvg = older.reduce((sum, item) => sum + item.nivelMaximo, 0) / older.length
     const diff = recentAvg - olderAvg
-    
     if (Math.abs(diff) < 2) return 'stable'
     return diff > 0 ? 'up' : 'down'
   }
@@ -86,14 +89,15 @@ export default function RealTimeChart({ data, currentReading }: Props) {
       return (
         <div className="bg-slate-800 border border-slate-600 rounded-lg p-3 shadow-lg">
           <p className="text-slate-300 text-sm mb-1">{`Tiempo: ${label}`}</p>
-          <p className="text-white font-semibold">{`Valor: ${data.valor}`}</p>
-          {data.base && (
-            <>
-              <p className="text-blue-300">{`Base: ${data.base}`}</p>
-              <p className="text-yellow-300">{`Diferencia: ${data.diferencia > 0 ? '+' : ''}${data.diferencia}`}</p>
-            </>
-          )}
-          <div className={`text-xs mt-1 px-2 py-1 rounded ${
+          <p className="text-white font-semibold">Estado: {data.estado}</p>
+          <p className="text-orange-300">Temperatura: {data.temperatura}°C</p>
+          <p className="text-red-300">Nivel Máximo: {data.nivelMaximo}</p>
+          <div className="text-xs mt-2">
+            <span className="font-bold text-blue-300">MQ2A:</span> {data.MQ2A} | 
+            <span className="font-bold text-blue-300">MQ2B:</span> {data.MQ2B} | 
+            <span className="font-bold text-blue-300">MQ7:</span> {data.MQ7}
+          </div>
+          <div className={`text-xs mt-2 px-2 py-1 rounded ${
             data.nivel === 'peligro' ? 'bg-red-500/20 text-red-300' :
             data.nivel === 'precaucion' ? 'bg-yellow-500/20 text-yellow-300' :
             'bg-green-500/20 text-green-300'
@@ -121,23 +125,27 @@ export default function RealTimeChart({ data, currentReading }: Props) {
       </div>
 
       {/* Estadísticas rápidas */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-4 gap-4 mb-6">
         <div className="bg-black/20 backdrop-blur-sm border border-primary-400/20 rounded-lg p-3 text-center">
           <div className="text-xs text-primary-300 mb-1">Lecturas</div>
           <div className="text-lg font-bold text-white">{data.length}</div>
         </div>
-        
         <div className="bg-black/20 backdrop-blur-sm border border-primary-400/20 rounded-lg p-3 text-center">
-          <div className="text-xs text-primary-300 mb-1">Promedio</div>
+          <div className="text-xs text-primary-300 mb-1">Promedio Nivel Máx</div>
           <div className="text-lg font-bold text-primary-200">
-            {data.length > 0 ? Math.round(data.reduce((sum, item) => sum + item.valorActual, 0) / data.length) : 0}
+            {data.length > 0 ? Math.round(data.reduce((sum, item) => sum + item.nivelMaximo, 0) / data.length) : 0}
           </div>
         </div>
-        
         <div className="bg-black/20 backdrop-blur-sm border border-primary-400/20 rounded-lg p-3 text-center">
-          <div className="text-xs text-primary-300 mb-1">Máximo</div>
+          <div className="text-xs text-primary-300 mb-1">Promedio Temp</div>
           <div className="text-lg font-bold text-orange-300">
-            {data.length > 0 ? Math.max(...data.map(item => item.valorActual)) : 0}
+            {data.length > 0 ? Math.round(data.reduce((sum, item) => sum + item.temperatura, 0) / data.length) : 0}°C
+          </div>
+        </div>
+        <div className="bg-black/20 backdrop-blur-sm border border-primary-400/20 rounded-lg p-3 text-center">
+          <div className="text-xs text-primary-300 mb-1">Máximo Nivel</div>
+          <div className="text-lg font-bold text-orange-300">
+            {data.length > 0 ? Math.max(...data.map(item => item.nivelMaximo)) : 0}
           </div>
         </div>
       </div>
@@ -164,68 +172,11 @@ export default function RealTimeChart({ data, currentReading }: Props) {
               
               <Tooltip content={<CustomTooltip />} />
               
-              {/* Línea de valor base */}
-              {currentReading.valorBase && (
-                <ReferenceLine 
-                  y={currentReading.valorBase} 
-                  stroke="#3B82F6" 
-                  strokeDasharray="5 5"
-                  label={{ value: "Base", position: "topLeft" as any }}
-                />
-              )}
-              
-              {/* Línea de umbral de precaución */}
-              {currentReading.valorBase && (
-                <ReferenceLine 
-                  y={currentReading.valorBase + 15} 
-                  stroke="#F59E0B" 
-                  strokeDasharray="3 3"
-                  label={{ value: "Precaución", position: "topLeft" as any }}
-                />
-              )}
-              
-              {/* Línea de umbral de peligro */}
-              {currentReading.valorBase && (
-                <ReferenceLine 
-                  y={currentReading.valorBase + 60} 
-                  stroke="#EF4444" 
-                  strokeDasharray="3 3"
-                  label={{ value: "Peligro", position: "topLeft" as any }}
-                />
-              )}
-              
-              {/* Línea principal de datos */}
-              <Line 
-                type="monotone" 
-                dataKey="valor" 
-                stroke="#10B981"
-                strokeWidth={2}
-                dot={(props: any) => {
-                  const { cx, cy, payload } = props
-                  const color = 
-                    payload.nivel === 'peligro' ? '#EF4444' :
-                    payload.nivel === 'precaucion' ? '#F59E0B' :
-                    '#10B981'
-                  
-                  return (
-                    <motion.circle
-                      initial={{ r: 0 }}
-                      animate={{ r: 3 }}
-                      cx={cx}
-                      cy={cy}
-                      fill={color}
-                      stroke="white"
-                      strokeWidth={1}
-                    />
-                  )
-                }}
-                activeDot={{ 
-                  r: 6, 
-                  stroke: '#10B981',
-                  strokeWidth: 2,
-                  fill: '#1F2937'
-                }}
-              />
+              {/* Líneas de los sensores */}
+              <Line type="monotone" dataKey="MQ2A" stroke="#3B82F6" strokeWidth={2} dot={false} name="MQ2A" />
+              <Line type="monotone" dataKey="MQ2B" stroke="#F59E0B" strokeWidth={2} dot={false} name="MQ2B" />
+              <Line type="monotone" dataKey="MQ7" stroke="#EF4444" strokeWidth={2} dot={false} name="MQ7" />
+              <Line type="monotone" dataKey="nivelMaximo" stroke="#10B981" strokeWidth={3} dot={false} name="Nivel Máx" />
               
             </LineChart>
           </ResponsiveContainer>
